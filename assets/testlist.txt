@@ -56,6 +56,8 @@ failObj2_test.hjson
 failObj3_test.hjson
 failObj4_test.hjson
 failObj5_test.hjson
+failObj6_test.hjson
+failObj7_test.hjson
 failStr1a_test.hjson
 failStr1b_test.hjson
 failStr1c_test.hjson
@@ -86,7 +88,9 @@ failStr9a_test.hjson
 int64_test.hjson
 kan_test.hjson
 keys_test.hjson
-mlcomments_test.hjson
+mlcomments1_test.hjson
+mlcomments2_test.hjson
+mlcomments3_test.hjson
 mltabs_test.json
 oa_test.hjson
 pass1_test.json

@@ -205,20 +205,28 @@ func (e *hjsonEncoder) mlString(value string, separator string, keyComment strin
 		e.WriteString(separator + "'''")
 		e.WriteString(a[0])
 	} else {
-		// The opening quotes stay on the current line if it holds only
-		// indentation (an array element) or the end of the key comment.
-		// Otherwise, after a key, they go on a line of their own.
+		// The opening quotes stay on the current line if a key comment was
+		// written right before them, or if the line only holds indentation (an
+		// array element). Otherwise, after a key, they go on a line of their own.
 		out := e.Bytes()
 		indent := string(out[bytes.LastIndexByte(out, '\n')+1:])
-		if !strings.Contains(keyComment, "\n") && strings.Trim(indent, " \t") != "" {
+		if keyComment == "" && strings.Trim(indent, " \t") != "" {
 			indent = e.BaseIndentation + strings.Repeat(e.IndentBy, e.indent+1)
 			e.WriteString(e.Eol + indent)
 		}
 		// The parser strips as many whitespace bytes from the start of each line
 		// as there are bytes before the opening quotes on their line, so that is
-		// how far each line must be indented.
+		// how far each line must be indented. If the line also holds a key and
+		// the end of the key comment, they are replaced by spaces (one per
+		// byte). Tabs are kept, so that indentation by tabs is still tabs.
 		if strings.Trim(indent, " \t") != "" {
-			indent = strings.Repeat(" ", len(indent))
+			b := []byte(indent)
+			for i := range b {
+				if b[i] != '\t' {
+					b[i] = ' '
+				}
+			}
+			indent = string(b)
 		}
 		emptyIndent := ""
 		if strings.HasPrefix(indent, e.BaseIndentation) {

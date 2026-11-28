@@ -1,0 +1,47 @@
+[
+  // Test1
+        '''
+        test1
+        x
+        '''
+  /* Test2
+  */
+        '''
+        test2
+        x
+        '''
+  '''
+  test3
+  x
+  '''
+
+  // Test4
+        4
+  /* Test5
+  */
+        5
+  6
+  {
+    // Test1
+    a:
+      '''
+      test1
+      x
+      '''
+    b: /* Test2 */
+        '''
+        test2
+        x
+        '''
+    c:
+      '''
+      test3
+      x
+      '''
+    delta:
+      '''
+      test4
+      x
+      '''
+  }
+]

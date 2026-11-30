@@ -71,6 +71,7 @@ type hjsonEncoder struct {
 	structTypeCache map[reflect.Type][]structFieldInfo
 }
 
+// JSONNumberType is the reflect.Type of json.Number.
 var JSONNumberType = reflect.TypeOf(json.Number(""))
 
 var needsEscape, needsQuotes, needsEscapeML, startsWithKeyword, needsEscapeName *regexp.Regexp
@@ -113,8 +114,7 @@ func (e *hjsonEncoder) quoteReplace(text string) string {
 }
 
 func (e *hjsonEncoder) quoteForComment(cmStr string) bool {
-	chars := []rune(cmStr)
-	for _, r := range chars {
+	for _, r := range cmStr {
 		switch r {
 		case '\r', '\n':
 			return false

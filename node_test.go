@@ -184,6 +184,9 @@ func TestNode3(t *testing.T) {
 ]`)
 
 	bOut, err = json.Marshal(node)
+	if err != nil {
+		t.Error(err)
+	}
 
 	compareStrings(t, bOut, `[1,2]`)
 
@@ -258,7 +261,7 @@ a: 2
 		t.Errorf("AtKey('sub1') returned false")
 	}
 
-	sub1Val, ok, err = node.NK("Z").AtKey("sub2")
+	_, ok, err = node.NK("Z").AtKey("sub2")
 	if err != nil {
 		t.Error(err)
 	}
@@ -266,12 +269,12 @@ a: 2
 		t.Errorf("Should have returned false when calling AtKey() on nil")
 	}
 
-	oldVal, found, err := node.NK("Z").SetKey("sub2", 3)
+	_, _, err = node.NK("Z").SetKey("sub2", 3)
 	if err == nil {
 		t.Errorf("Should have returned an error calling SetKey() on nil")
 	}
 
-	oldVal, found, err = node.NKC("Z").SetKey("sub2", 3)
+	_, found, err := node.NKC("Z").SetKey("sub2", 3)
 	if err != nil {
 		t.Error(err)
 	}
@@ -279,7 +282,7 @@ a: 2
 		t.Errorf("Should have returned false, the key should not already exist.")
 	}
 
-	oldVal, found, err = node.NKC("Z").SetKey("sub2", 4)
+	oldVal, found, err := node.NKC("Z").SetKey("sub2", 4)
 	if err != nil {
 		t.Error(err)
 	}
@@ -290,7 +293,7 @@ a: 2
 		t.Errorf("Expected old value 3, got: '%v'", oldVal)
 	}
 
-	oldVal, found, err = node.NKC("X").NKC("Y").SetKey("sub3", 5)
+	_, found, err = node.NKC("X").NKC("Y").SetKey("sub3", 5)
 	if err != nil {
 		t.Error(err)
 	}
@@ -375,14 +378,14 @@ func TestDeclareNodeMap(t *testing.T) {
 		t.Errorf("node.NK() created a node")
 	}
 
-	oldVal, found, err := node.NKC("a").NKC("aa").NKC("aaa").SetKey("aaaa", "a string")
+	_, found, err := node.NKC("a").NKC("aa").NKC("aaa").SetKey("aaaa", "a string")
 	if err != nil {
 		t.Error(err)
 	}
 	if found {
 		t.Errorf("Should have returned false, the key should not already exist.")
 	}
-	oldVal, found, err = node.SetKey("b", 2)
+	_, found, err = node.SetKey("b", 2)
 	if err != nil {
 		t.Error(err)
 	}
@@ -509,7 +512,7 @@ b: 2`
 		t.Errorf("Expected old value 1.0, got: '%#v'", val)
 	}
 
-	val, found, err := node.Insert(1, key, val)
+	_, found, err := node.Insert(1, key, val)
 	if err != nil {
 		t.Error(err)
 	}
@@ -528,7 +531,7 @@ b: 2`
 		t.Errorf("Expected deleted value 1.0, got: '%#v'", val)
 	}
 
-	val, found, err = node.Insert(0, "c", 3)
+	_, found, err = node.Insert(0, "c", 3)
 	if err != nil {
 		t.Error(err)
 	}
@@ -563,7 +566,7 @@ func TestNodeSliceInsertDelete(t *testing.T) {
 		t.Errorf("Expected old value 1.0, got: '%#v'", val)
 	}
 
-	val, found, err := node.Insert(1, key, val)
+	_, found, err := node.Insert(1, key, val)
 	if err != nil {
 		t.Error(err)
 	}
@@ -571,7 +574,7 @@ func TestNodeSliceInsertDelete(t *testing.T) {
 		t.Errorf("Found key '%v' that should not have been found", key)
 	}
 
-	val, found, err = node.Insert(0, "c", 3)
+	_, found, err = node.Insert(0, "c", 3)
 	if err != nil {
 		t.Error(err)
 	}
@@ -690,4 +693,38 @@ b: 2`)
 			}
 		}
 	})
+}
+
+func TestNilNodeLen(t *testing.T) {
+	var n *Node
+	if n.Len() != 0 {
+		t.Errorf("Expected nil Node Len to be 0, got %d", n.Len())
+	}
+}
+
+func TestCommentsBeforeAndAfterComma(t *testing.T) {
+	input := "[1 /* before */ , /* after */ 2]"
+	var node Node
+	err := UnmarshalWithOptions([]byte(input), &node, DefaultDecoderOptions())
+	if err != nil {
+		t.Fatalf("Unmarshal failed: %v", err)
+	}
+	if node.Len() != 2 {
+		t.Errorf("Expected node length 2, got %d", node.Len())
+	}
+	elem0 := node.NI(0)
+	if elem0 == nil {
+		t.Fatalf("Expected non-nil element 0")
+	}
+	expectedComment := " /* before */  /* after */ "
+	if elem0.Cm.After != expectedComment {
+		t.Errorf("Expected comment After %q, got %q", expectedComment, elem0.Cm.After)
+	}
+	out, err := MarshalWithOptions(&node, DefaultOptions())
+	if err != nil {
+		t.Fatalf("Marshal failed: %v", err)
+	}
+	if len(out) == 0 {
+		t.Error("Expected non-empty marshaled output")
+	}
 }

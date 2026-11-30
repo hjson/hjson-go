@@ -671,10 +671,10 @@ func marshalUnmarshal(t *testing.T, input string) {
 		t.Errorf("Expected: '%v'  Got: '%v'\n", []byte(input), []byte(resultPlain))
 	}
 
-	type t_obj struct {
+	type tObj struct {
 		F string
 	}
-	obj := t_obj{
+	obj := tObj{
 		F: input,
 	}
 	buf, err = Marshal(obj)
@@ -1114,5 +1114,58 @@ func TestEncodeNestedNode(t *testing.T) {
 				t.Errorf("Expected:\n%s\nGot:\n%s\nError: %v\n", tc.expected, b, err)
 			}
 		})
+	}
+}
+
+func TestMarshalWithOptionsBracesSameLineFalse(t *testing.T) {
+	data := map[string]interface{}{
+		"foo": map[string]interface{}{
+			"bar": 123,
+		},
+	}
+	opts := DefaultOptions()
+	opts.BracesSameLine = false
+	b, err := MarshalWithOptions(data, opts)
+	if err != nil {
+		t.Fatalf("MarshalWithOptions failed: %v", err)
+	}
+	expected := "{\n  foo:\n  {\n    bar: 123\n  }\n}"
+	if string(b) != expected {
+		t.Errorf("Expected:\n%s\n\nGot:\n%s\n", expected, string(b))
+	}
+}
+
+func TestMarshalNilPointerField(t *testing.T) {
+	type innerStruct struct {
+		Val int
+	}
+	type outerStruct struct {
+		*innerStruct
+		Name string
+	}
+	out := outerStruct{
+		innerStruct: nil,
+		Name:        "test",
+	}
+	b, err := Marshal(&out)
+	if err != nil {
+		t.Fatalf("Marshal failed: %v", err)
+	}
+	expected := "{\n  Name: test\n}"
+	if string(b) != expected {
+		t.Errorf("Expected:\n%s\n\nGot:\n%s\n", expected, string(b))
+	}
+}
+
+func TestByIndexLessPrefix(t *testing.T) {
+	bi := byIndex{
+		{indexPath: []int{1}},
+		{indexPath: []int{1, 2}},
+	}
+	if !bi.Less(0, 1) {
+		t.Errorf("Expected bi.Less(0, 1) to be true for prefix path")
+	}
+	if bi.Less(1, 0) {
+		t.Errorf("Expected bi.Less(1, 0) to be false")
 	}
 }

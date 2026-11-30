@@ -23,14 +23,14 @@ type commentInfo struct {
 	cmEnd      int
 }
 
-// If a destination type implements ElemTyper, Unmarshal() will call ElemType()
-// on the destination when unmarshalling an array or an object, to see if any
-// array element or leaf node should be of type string even if it can be treated
-// as a number, boolean or null. This is most useful if the destination also
-// implements the json.Unmarshaler interface, because then there is no other way
-// for Unmarshal() to know the type of the elements on the destination. If a
-// destination implements ElemTyper all of its elements must be of the same
-// type.
+// ElemTyper can be implemented by a destination type so Unmarshal() calls
+// ElemType() on the destination when unmarshalling an array or an object, to
+// see if any array element or leaf node should be of type string even if it
+// can be treated as a number, boolean or null. This is most useful if the
+// destination also implements the json.Unmarshaler interface, because then
+// there is no other way for Unmarshal() to know the type of the elements on
+// the destination. If a destination implements ElemTyper all of its elements
+// must be of the same type.
 type ElemTyper interface {
 	// Returns the desired type of any elements. If ElemType() is implemented
 	// using a pointer receiver it must be possible to call with nil as receiver.
@@ -611,7 +611,7 @@ func (p *hjsonParser) readArray(dest reflect.Value, t reflect.Type) (value inter
 	if !p.nodeDestination {
 		elemType = getElemTyperType(dest, t)
 
-		dest, t = unravelDestination(dest, t)
+		_, t = unravelDestination(dest, t)
 
 		// All elements in any existing slice/array will be removed, so we only care
 		// about the type of the new elements that will be created.
@@ -833,7 +833,8 @@ func (p *hjsonParser) readValue(dest reflect.Value, t reflect.Type) (ret interfa
 		ret, err = p.readArray(dest, t)
 		p.nestingDepth--
 	case '"', '\'':
-		s, err := p.readString(true)
+		var s string
+		s, err = p.readString(true)
 		if err != nil {
 			return nil, err
 		}
@@ -907,22 +908,20 @@ func (p *hjsonParser) rootValue(dest reflect.Value) (ret interface{}, err error)
 		return
 	}
 
-	if ret == nil {
-		// Assume we have a root object without braces.
-		ret, errSyntax = p.readObject(true, dest, t, ciBefore)
-		ciAfter, err = p.checkTrailing()
-		if errSyntax != nil || err != nil {
-			// Syntax error, or maybe a single JSON value.
-			ret = nil
-			err = nil
-		} else {
-			if p.nodeDestination {
-				if node, ok := ret.(*Node); ok {
-					p.setComment1(&node.Cm.After, ciAfter)
-				}
+	// Assume we have a root object without braces.
+	ret, errSyntax = p.readObject(true, dest, t, ciBefore)
+	ciAfter, err = p.checkTrailing()
+	if errSyntax != nil || err != nil {
+		// Syntax error, or maybe a single JSON value.
+		ret = nil
+		err = nil
+	} else {
+		if p.nodeDestination {
+			if node, ok := ret.(*Node); ok {
+				p.setComment1(&node.Cm.After, ciAfter)
 			}
-			return
 		}
+		return
 	}
 
 	if ret == nil {

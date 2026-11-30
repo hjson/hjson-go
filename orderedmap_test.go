@@ -58,7 +58,7 @@ func TestInsert(t *testing.T) {
 		t.Errorf("Expected value 3 for key C.  Got value: %d\n", om.AtIndex(3))
 	}
 
-	oldVal, found := om.DeleteKey("XYZ")
+	_, found := om.DeleteKey("XYZ")
 	if found {
 		t.Errorf("DeleteKey returned true for non-existing key.")
 	}

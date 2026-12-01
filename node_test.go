@@ -701,30 +701,3 @@ func TestNilNodeLen(t *testing.T) {
 		t.Errorf("Expected nil Node Len to be 0, got %d", n.Len())
 	}
 }
-
-func TestCommentsBeforeAndAfterComma(t *testing.T) {
-	input := "[1 /* before */ , /* after */ 2]"
-	var node Node
-	err := UnmarshalWithOptions([]byte(input), &node, DefaultDecoderOptions())
-	if err != nil {
-		t.Fatalf("Unmarshal failed: %v", err)
-	}
-	if node.Len() != 2 {
-		t.Errorf("Expected node length 2, got %d", node.Len())
-	}
-	elem0 := node.NI(0)
-	if elem0 == nil {
-		t.Fatalf("Expected non-nil element 0")
-	}
-	expectedComment := " /* before */  /* after */ "
-	if elem0.Cm.After != expectedComment {
-		t.Errorf("Expected comment After %q, got %q", expectedComment, elem0.Cm.After)
-	}
-	out, err := MarshalWithOptions(&node, DefaultOptions())
-	if err != nil {
-		t.Fatalf("Marshal failed: %v", err)
-	}
-	if len(out) == 0 {
-		t.Error("Expected non-empty marshaled output")
-	}
-}

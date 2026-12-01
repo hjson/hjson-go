@@ -924,29 +924,27 @@ func (p *hjsonParser) rootValue(dest reflect.Value) (ret interface{}, err error)
 		return
 	}
 
-	if ret == nil {
-		// test if we are dealing with a single JSON value instead (true/false/null/num/"")
-		p.resetAt()
-		ret, err = p.readValue(dest, t)
-		if err == nil {
-			ciAfter, err = p.checkTrailing()
-		}
-		if err == nil {
-			if p.nodeDestination {
-				if node, ok := ret.(*Node); ok {
-					// ciBefore has been read again and set on the node inside the
-					// function p.readValue().
-					existingAfter := node.Cm.After
-					p.setComment1(&node.Cm.After, ciAfter)
-					if node.Cm.After != "" {
-						existingAfter += "\n"
-					}
-					node.Cm.After = existingAfter + node.Cm.After
+	// test if we are dealing with a single JSON value instead (true/false/null/num/"")
+	p.resetAt()
+	ret, err = p.readValue(dest, t)
+	if err == nil {
+		ciAfter, err = p.checkTrailing()
+	}
+	if err == nil {
+		if p.nodeDestination {
+			if node, ok := ret.(*Node); ok {
+				// ciBefore has been read again and set on the node inside the
+				// function p.readValue().
+				existingAfter := node.Cm.After
+				p.setComment1(&node.Cm.After, ciAfter)
+				if node.Cm.After != "" {
+					existingAfter += "\n"
 				}
+				node.Cm.After = existingAfter + node.Cm.After
 			}
-
-			return
 		}
+
+		return
 	}
 
 	if errSyntax != nil {

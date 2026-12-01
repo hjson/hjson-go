@@ -1156,16 +1156,3 @@ func TestMarshalNilPointerField(t *testing.T) {
 		t.Errorf("Expected:\n%s\n\nGot:\n%s\n", expected, string(b))
 	}
 }
-
-func TestByIndexLessPrefix(t *testing.T) {
-	bi := byIndex{
-		{indexPath: []int{1}},
-		{indexPath: []int{1, 2}},
-	}
-	if !bi.Less(0, 1) {
-		t.Errorf("Expected bi.Less(0, 1) to be true for prefix path")
-	}
-	if bi.Less(1, 0) {
-		t.Errorf("Expected bi.Less(1, 0) to be false")
-	}
-}

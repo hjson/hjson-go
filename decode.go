@@ -99,6 +99,20 @@ func (p *hjsonParser) setComment2(pCm *string, ciA, ciB commentInfo) {
 	}
 }
 
+// appendCommentAfter adds the comments found before and after the comma that
+// follows an array or object element to the comment after the element.
+func (p *hjsonParser) appendCommentAfter(elemNode *Node, ciAfter, ciAfterComma commentInfo) {
+	var cm string
+	p.setComment2(&cm, ciAfter, ciAfterComma)
+	// The comment that readValue() found after the element ends before a line
+	// feed, which it skipped. Put the line feed back if a comment follows, or
+	// the two comments would end up on the same line.
+	if strings.TrimSpace(cm) != "" && ciAfter.cmStart > 0 && p.data[ciAfter.cmStart-1] == '\n' {
+		cm = "\n" + cm
+	}
+	elemNode.Cm.After += cm
+}
+
 func (p *hjsonParser) resetAt() {
 	p.at = 0
 	p.nestingDepth = 0
@@ -639,9 +653,7 @@ func (p *hjsonParser) readArray(dest reflect.Value, t reflect.Type) (value inter
 			p.next()
 			ciAfterComma := p.whiteAfterComma()
 			if elemNode != nil {
-				existingAfter := elemNode.Cm.After
-				p.setComment2(&elemNode.Cm.After, ciAfter, ciAfterComma)
-				elemNode.Cm.After = existingAfter + elemNode.Cm.After
+				p.appendCommentAfter(elemNode, ciAfter, ciAfterComma)
 			}
 			// Any comments starting on the line after the comma.
 			ciAfter = p.white()
@@ -786,9 +798,7 @@ func (p *hjsonParser) readObject(
 			p.next()
 			ciAfterComma := p.whiteAfterComma()
 			if elemNode != nil {
-				existingAfter := elemNode.Cm.After
-				p.setComment2(&elemNode.Cm.After, ciAfter, ciAfterComma)
-				elemNode.Cm.After = existingAfter + elemNode.Cm.After
+				p.appendCommentAfter(elemNode, ciAfter, ciAfterComma)
 			}
 			ciAfter = p.white()
 		}

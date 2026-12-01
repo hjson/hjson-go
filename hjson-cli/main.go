@@ -12,7 +12,7 @@ import (
 	"github.com/hjson/hjson-go/v4"
 )
 
-// Can be set when building for example like this:
+// Version can be set when building, for example:
 // go build -ldflags "-X main.Version=v3.0"
 var Version string
 

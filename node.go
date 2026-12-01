@@ -6,6 +6,7 @@ import (
 	"reflect"
 )
 
+// Comments holds comments and whitespace surrounding a Node value.
 type Comments struct {
 	// Comment/whitespace on line(s) before the value, and before the value on
 	// the same line. If not empty, is expected to end with a line feed +

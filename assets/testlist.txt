@@ -8,6 +8,7 @@ comments4_test.hjson
 comments5_test.hjson
 comments6_test.hjson
 comments7_test.hjson
+comments8_test.hjson
 comments_test.hjson
 empty_test.hjson
 empty2_test.hjson

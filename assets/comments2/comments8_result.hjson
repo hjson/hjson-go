@@ -1,0 +1,46 @@
+{
+  # a comment after an element, and the comma on the next line
+  arr1: [
+    1 # a
+    2
+  ]
+  obj1: {
+    a: 1 # a
+    b: 2
+  }
+
+  # comment lines between an element and its comma
+  arr2: [
+    1 # a
+    # c
+    
+    2
+  ]
+  obj2: {
+    a: 1 # a
+    // c
+    
+    b: 2
+  }
+
+  # comments before and after the comma
+  arr3: [
+    1 # a
+ # b
+    2
+  ]
+
+  # no comment on the line of the element
+  arr4: [
+    1
+    # c
+    
+    2
+  ]
+
+  # block comments around a comma on the same line
+  arr5: [
+    1 /* a */  /* b */ 
+    2
+  ]
+}

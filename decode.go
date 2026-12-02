@@ -79,6 +79,8 @@ type hjsonParser struct {
 	willMarshalToJSON bool
 	nodeDestination   bool
 	nestingDepth      int
+	// The error for the first unterminated block comment found, if any.
+	errComment error
 }
 
 var unmarshalerText = reflect.TypeOf((*encoding.TextUnmarshaler)(nil)).Elem()
@@ -128,10 +130,10 @@ func (p *hjsonParser) errAt(message string) error {
 		var i int
 		col := 0
 		line := 1
-		for i = p.at - 1; i > 0 && p.data[i] != '\n'; i-- {
+		for i = p.at - 1; i >= 0 && p.data[i] != '\n'; i-- {
 			col++
 		}
-		for ; i > 0; i-- {
+		for ; i >= 0; i-- {
 			if p.data[i] == '\n' {
 				line++
 			}
@@ -396,7 +398,7 @@ func (p *hjsonParser) readKeyname() (string, error) {
 	}
 }
 
-func (p *hjsonParser) commonWhite(onlyAfter bool) (commentInfo, bool) {
+func (p *hjsonParser) commonWhite(onlyAfter bool) (commentInfo, bool, error) {
 	ci := commentInfo{
 		false,
 		p.at - 1,
@@ -413,7 +415,7 @@ func (p *hjsonParser) commonWhite(onlyAfter bool) (commentInfo, bool) {
 					ci.cmEnd = p.at - 1
 					// Skip EOL.
 					p.next()
-					return ci, hasLineFeed
+					return ci, hasLineFeed, nil
 				}
 			}
 			p.next()
@@ -426,6 +428,7 @@ func (p *hjsonParser) commonWhite(onlyAfter bool) (commentInfo, bool) {
 			}
 		} else if p.ch == '/' && p.peek(0) == '*' {
 			ci.hasComment = p.nodeDestination
+			commentStart := p.at
 			p.next()
 			p.next()
 			for p.ch > 0 && !(p.ch == '*' && p.peek(0) == '/') {
@@ -434,6 +437,15 @@ func (p *hjsonParser) commonWhite(onlyAfter bool) (commentInfo, bool) {
 			if p.ch > 0 {
 				p.next()
 				p.next()
+			} else {
+				savedAt := p.at
+				p.at = commentStart
+				err := p.errAt("Unterminated block comment")
+				p.at = savedAt
+				if p.errComment == nil {
+					p.errComment = err
+				}
+				return ci, hasLineFeed, err
 			}
 		} else {
 			break
@@ -443,32 +455,32 @@ func (p *hjsonParser) commonWhite(onlyAfter bool) (commentInfo, bool) {
 	// cmEnd is the first char after the comment (i.e. not included in the comment).
 	ci.cmEnd = p.at - 1
 
-	return ci, hasLineFeed
+	return ci, hasLineFeed, nil
 }
 
-func (p *hjsonParser) white() commentInfo {
-	ci, _ := p.commonWhite(false)
+func (p *hjsonParser) white() (commentInfo, error) {
+	ci, _, err := p.commonWhite(false)
 
 	ci.hasComment = (ci.hasComment || (p.WhitespaceAsComments && (ci.cmEnd > ci.cmStart)))
 
-	return ci
+	return ci, err
 }
 
-func (p *hjsonParser) whiteAfterComma() commentInfo {
-	ci, hasLineFeed := p.commonWhite(true)
+func (p *hjsonParser) whiteAfterComma() (commentInfo, error) {
+	ci, hasLineFeed, err := p.commonWhite(true)
 
 	ci.hasComment = (ci.hasComment || (p.WhitespaceAsComments &&
 		hasLineFeed && (ci.cmEnd > ci.cmStart)))
 
-	return ci
+	return ci, err
 }
 
-func (p *hjsonParser) getCommentAfter() commentInfo {
-	ci, _ := p.commonWhite(true)
+func (p *hjsonParser) getCommentAfter() (commentInfo, error) {
+	ci, _, err := p.commonWhite(true)
 
 	ci.hasComment = (ci.hasComment || (p.WhitespaceAsComments && (ci.cmEnd > ci.cmStart)))
 
-	return ci
+	return ci, err
 }
 
 func (p *hjsonParser) maybeWrapNode(n *Node, v interface{}) (interface{}, error) {
@@ -611,9 +623,16 @@ func (p *hjsonParser) readArray(dest reflect.Value, t reflect.Type) (value inter
 
 	// Skip '['.
 	p.next()
-	ciBefore := p.getCommentAfter()
+	var ciBefore commentInfo
+	ciBefore, err = p.getCommentAfter()
+	if err != nil {
+		return
+	}
 	p.setComment1(&node.Cm.InsideFirst, ciBefore)
-	ciBefore = p.white()
+	ciBefore, err = p.white()
+	if err != nil {
+		return
+	}
 
 	if p.ch == ']' {
 		p.setComment1(&node.Cm.InsideLast, ciBefore)
@@ -647,16 +666,27 @@ func (p *hjsonParser) readArray(dest reflect.Value, t reflect.Type) (value inter
 			}
 		}
 		// Check white before comma because comma might be on other line.
-		ciAfter := p.white()
+		var ciAfter commentInfo
+		ciAfter, err = p.white()
+		if err != nil {
+			return
+		}
 		// in Hjson the comma is optional and trailing commas are allowed
 		if p.ch == ',' {
 			p.next()
-			ciAfterComma := p.whiteAfterComma()
+			var ciAfterComma commentInfo
+			ciAfterComma, err = p.whiteAfterComma()
+			if err != nil {
+				return
+			}
 			if elemNode != nil {
 				p.appendCommentAfter(elemNode, ciAfter, ciAfterComma)
 			}
 			// Any comments starting on the line after the comma.
-			ciAfter = p.white()
+			ciAfter, err = p.white()
+			if err != nil {
+				return
+			}
 		}
 		if p.ch == ']' {
 			p.setComment1(&node.Cm.InsideLast, ciAfter)
@@ -695,9 +725,16 @@ func (p *hjsonParser) readObject(
 	if !withoutBraces {
 		// assuming ch == '{'
 		p.next()
-		ciInsideFirst := p.getCommentAfter()
+		var ciInsideFirst commentInfo
+		ciInsideFirst, err = p.getCommentAfter()
+		if err != nil {
+			return
+		}
 		p.setComment1(&node.Cm.InsideFirst, ciInsideFirst)
-		ciBefore = p.white()
+		ciBefore, err = p.white()
+		if err != nil {
+			return
+		}
 		if p.ch == '}' {
 			p.setComment1(&node.Cm.InsideLast, ciBefore)
 			p.next()
@@ -739,7 +776,11 @@ func (p *hjsonParser) readObject(
 		if key, err = p.readKeyname(); err != nil {
 			return nil, err
 		}
-		ciKey := p.white()
+		var ciKey commentInfo
+		ciKey, err = p.white()
+		if err != nil {
+			return
+		}
 		if p.ch != ':' {
 			return nil, p.errAt("Expected ':' instead of '" + string(p.ch) + "'")
 		}
@@ -792,15 +833,26 @@ func (p *hjsonParser) readObject(
 			}
 		}
 		// Check white before comma because comma might be on other line.
-		ciAfter := p.white()
+		var ciAfter commentInfo
+		ciAfter, err = p.white()
+		if err != nil {
+			return
+		}
 		// in Hjson the comma is optional and trailing commas are allowed
 		if p.ch == ',' {
 			p.next()
-			ciAfterComma := p.whiteAfterComma()
+			var ciAfterComma commentInfo
+			ciAfterComma, err = p.whiteAfterComma()
+			if err != nil {
+				return
+			}
 			if elemNode != nil {
 				p.appendCommentAfter(elemNode, ciAfter, ciAfterComma)
 			}
-			ciAfter = p.white()
+			ciAfter, err = p.white()
+			if err != nil {
+				return
+			}
 		}
 		if p.ch == '}' && !withoutBraces {
 			p.setComment1(&node.Cm.InsideLast, ciAfter)
@@ -831,7 +883,11 @@ func (p *hjsonParser) readObject(
 // to check if the original type (or a pointer to it) implements
 // encoding.TextUnmarshaler.
 func (p *hjsonParser) readValue(dest reflect.Value, t reflect.Type) (ret interface{}, err error) {
-	ciBefore := p.white()
+	var ciBefore commentInfo
+	ciBefore, err = p.white()
+	if err != nil {
+		return
+	}
 	// Parse an Hjson value. It could be an object, an array, a string, a number or a word.
 	switch p.ch {
 	case '{':
@@ -858,8 +914,15 @@ func (p *hjsonParser) readValue(dest reflect.Value, t reflect.Type) (ret interfa
 			p.next()
 		}
 	}
+	if err != nil {
+		return
+	}
 
-	ciAfter := p.getCommentAfter()
+	var ciAfter commentInfo
+	ciAfter, err = p.getCommentAfter()
+	if err != nil {
+		return
+	}
 	if p.nodeDestination {
 		if node, ok := ret.(*Node); ok {
 			p.setComment1(&node.Cm.Before, ciBefore)
@@ -881,7 +944,11 @@ func (p *hjsonParser) rootValue(dest reflect.Value) (ret interface{}, err error)
 
 	var errSyntax error
 	var ciAfter commentInfo
-	ciBefore := p.white()
+	var ciBefore commentInfo
+	ciBefore, err = p.white()
+	if err != nil {
+		return
+	}
 
 	switch p.ch {
 	case '{':
@@ -922,6 +989,12 @@ func (p *hjsonParser) rootValue(dest reflect.Value) (ret interface{}, err error)
 	ret, errSyntax = p.readObject(true, dest, t, ciBefore)
 	ciAfter, err = p.checkTrailing()
 	if errSyntax != nil || err != nil {
+		// An unterminated block comment is an error whatever the root value is.
+		// Reading the input again as a single value could otherwise take the
+		// comment as part of a quoteless string.
+		if p.errComment != nil {
+			return nil, p.errComment
+		}
 		// Syntax error, or maybe a single JSON value.
 		ret = nil
 		err = nil
@@ -957,7 +1030,9 @@ func (p *hjsonParser) rootValue(dest reflect.Value) (ret interface{}, err error)
 		return
 	}
 
-	if errSyntax != nil {
+	// The unterminated block comment is a better explanation than whatever
+	// went wrong when reading a root object without braces.
+	if errSyntax != nil && p.errComment == nil {
 		return nil, errSyntax
 	}
 
@@ -965,7 +1040,10 @@ func (p *hjsonParser) rootValue(dest reflect.Value) (ret interface{}, err error)
 }
 
 func (p *hjsonParser) checkTrailing() (commentInfo, error) {
-	ci := p.white()
+	ci, err := p.white()
+	if err != nil {
+		return ci, err
+	}
 	if p.ch > 0 {
 		return ci, p.errAt("Syntax error, found trailing characters")
 	}

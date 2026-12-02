@@ -2021,3 +2021,24 @@ func TestByteOrderMark(t *testing.T) {
 		_ = Unmarshal([]byte(input), &dest)
 	}
 }
+
+func TestErrorPosition(t *testing.T) {
+	for input, expected := range map[string]string{
+		// The column of the first character on the first line is 1.
+		"{:}":    "Found ':' but no key name (for an empty key name use quotes) at line 1,2 >>> {:}",
+		"\n{:}":  "Found ':' but no key name (for an empty key name use quotes) at line 2,2 >>> {:}",
+		"/* abc": "Unterminated block comment at line 1,1 >>> /* abc",
+		// An unterminated block comment is reported for every kind of root value,
+		// also when the input could be read as a quoteless string.
+		"3 /*":          "Unterminated block comment at line 1,3 >>> 3 /*",
+		"a: 1 /* x":     "Unterminated block comment at line 1,6 >>> a: 1 /* x",
+		"a: b\nc: 1 /*": "Unterminated block comment at line 2,6 >>> c: 1 /*",
+		"[1, 2 /*":      "Unterminated block comment at line 1,7 >>> [1, 2 /*",
+	} {
+		var dest interface{}
+		err := Unmarshal([]byte(input), &dest)
+		if err == nil || err.Error() != expected {
+			t.Errorf("%q: expected error %q, got %v", input, expected, err)
+		}
+	}
+}

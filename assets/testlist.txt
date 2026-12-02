@@ -14,6 +14,11 @@ empty_test.hjson
 empty2_test.hjson
 failCharset1_test.hjson
 failCharset2_test.hjson
+failComment1_test.hjson
+failComment2_test.hjson
+failComment3_test.hjson
+failComment4_test.hjson
+failComment5_test.hjson
 failJSON02_test.json
 failJSON05_test.json
 failJSON06_test.json

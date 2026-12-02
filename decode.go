@@ -79,6 +79,7 @@ type hjsonParser struct {
 	willMarshalToJSON bool
 	nodeDestination   bool
 	nestingDepth      int
+	commentErr        error
 }
 
 var unmarshalerText = reflect.TypeOf((*encoding.TextUnmarshaler)(nil)).Elem()
@@ -426,6 +427,7 @@ func (p *hjsonParser) commonWhite(onlyAfter bool) (commentInfo, bool) {
 			}
 		} else if p.ch == '/' && p.peek(0) == '*' {
 			ci.hasComment = p.nodeDestination
+			commentStart := p.at - 1
 			p.next()
 			p.next()
 			for p.ch > 0 && !(p.ch == '*' && p.peek(0) == '/') {
@@ -434,6 +436,16 @@ func (p *hjsonParser) commonWhite(onlyAfter bool) (commentInfo, bool) {
 			if p.ch > 0 {
 				p.next()
 				p.next()
+			} else if p.commentErr == nil {
+				// A block comment that reaches the end of the input without a
+				// closing "*/" is malformed. Accepting it silently also breaks
+				// Node round-tripping: the unterminated comment is re-emitted
+				// right before the following token (e.g. a closing brace), which
+				// then gets swallowed by the comment when parsed again.
+				savedAt := p.at
+				p.at = commentStart + 1
+				p.commentErr = p.errAt("End of input while inside a block comment (missing closing '*/')")
+				p.at = savedAt
 			}
 		} else {
 			break
@@ -1009,6 +1021,12 @@ func orderedUnmarshal(
 	value, err := parser.rootValue(rv)
 	if err != nil {
 		return nil, err
+	}
+	// rootValue can swallow syntax errors while probing whether a braceless
+	// root is actually a single value, so surface a malformed block comment
+	// (end of input before "*/") that was detected during whitespace scanning.
+	if parser.commentErr != nil {
+		return nil, parser.commentErr
 	}
 
 	return value, nil

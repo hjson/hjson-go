@@ -2021,3 +2021,60 @@ func TestByteOrderMark(t *testing.T) {
 		_ = Unmarshal([]byte(input), &dest)
 	}
 }
+
+func TestUnterminatedBlockComment(t *testing.T) {
+	// A block comment that reaches the end of the input without a closing "*/"
+	// is malformed and must be rejected. Accepting it silently used to break
+	// Node round-tripping: the unterminated comment was re-emitted directly
+	// before the closing brace, which then got swallowed on the next parse.
+	rejected := []string{
+		"/*c",
+		"/*0",
+		"a: 1 /*x",
+		"a: 1\n/*trailing",
+		"{\n  a: 1\n  /* unterminated\n}",
+	}
+	for _, input := range rejected {
+		var v interface{}
+		if err := Unmarshal([]byte(input), &v); err == nil {
+			t.Errorf("Expected an error for unterminated block comment, input %q", input)
+		}
+		var node *Node
+		if err := Unmarshal([]byte(input), &node); err == nil {
+			t.Errorf("Expected an error for unterminated block comment (Node), input %q", input)
+		}
+	}
+
+	// Properly terminated comments must still be accepted.
+	accepted := []string{
+		"/* c */\na: 1",
+		"a: 1 /* trailing */",
+		"a: 1 # line",
+		"a: 1 // line",
+		"/*c*/",
+	}
+	for _, input := range accepted {
+		var v interface{}
+		if err := Unmarshal([]byte(input), &v); err != nil {
+			t.Errorf("Did not expect an error for %q: %v", input, err)
+		}
+	}
+
+	// Regression: a Node parsed from valid HJSON must re-emit to output that
+	// parses again, i.e. the comment-preserving round-trip is a fixed point.
+	for _, input := range accepted {
+		var node *Node
+		if err := Unmarshal([]byte(input), &node); err != nil || node == nil {
+			continue
+		}
+		out, err := Marshal(node)
+		if err != nil {
+			t.Errorf("Marshal of Node failed for %q: %v", input, err)
+			continue
+		}
+		var node2 *Node
+		if err := Unmarshal(out, &node2); err != nil {
+			t.Errorf("Re-parse of emitted Node failed.\ninput: %q\nemitted:\n%s\nerr: %v", input, out, err)
+		}
+	}
+}

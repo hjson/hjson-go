@@ -1,0 +1,27 @@
+{
+  # The opening quotes of a multiline string on the same line as the key.
+  a: '''
+     x
+     y
+     '''
+  b: /* c */ '''
+             x
+             y
+             '''
+  "c d":	'''
+        	x
+        	y
+        	'''
+  e:
+    '''
+    x
+    y
+    '''
+  # Tabs are kept when the end of a comment is replaced by spaces.
+  f: /* c
+		d */	'''
+		    	x
+
+		    	y
+		    	'''
+}

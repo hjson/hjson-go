@@ -637,11 +637,17 @@ func TestQuoteAmbiguousStrings(t *testing.T) {
 		"One":   "1",
 		"Null":  "null",
 		"False": "false",
+		// A number or keyword followed by other text is read back as a quoteless
+		// string, so no quotes are needed.
+		"Apple": "1 apple",
+		"That":  "true that",
 	}
 	facit := []byte(`{
+  Apple: 1 apple
   False: false
   Null: null
   One: 1
+  That: true that
 }`)
 	opt := DefaultOptions()
 	opt.QuoteAlways = false

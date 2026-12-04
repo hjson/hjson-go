@@ -147,8 +147,8 @@ func (e *hjsonEncoder) quote(value string, separator string, isRootObject bool,
 		(isRootObject && strings.Contains(value, ":")) ||
 		unicode.IsSpace(firstRune) ||
 		unicode.IsSpace(lastRune) ||
-		(e.QuoteAmbiguousStrings && (startsWithNumber([]byte(value)) ||
-			startsWithKeyword.MatchString(value))) {
+		((startsWithNumber([]byte(value)) || startsWithKeyword.MatchString(value)) &&
+			(e.QuoteAmbiguousStrings || !isScalarLiteral(value))) {
 
 		// If the string contains no control characters, no quote characters, and no
 		// backslash characters, then we can safely slap some quotes around it.
@@ -167,6 +167,20 @@ func (e *hjsonEncoder) quote(value string, separator string, isRootObject bool,
 		// return without quotes
 		e.WriteString(separator + value)
 	}
+}
+
+// isScalarLiteral tells if value as a whole is a number, true, false or null.
+// A string that only starts with one of them, followed by a comma, a closing
+// bracket or a comment, would be read back cut off (or break the document)
+// when written without quotes, so it is quoted even if QuoteAmbiguousStrings
+// is false.
+func isScalarLiteral(value string) bool {
+	switch value {
+	case "true", "false", "null":
+		return true
+	}
+	_, err := tryParseNumber([]byte(value), false, true)
+	return err == nil
 }
 
 // mlStringFits tells if value survives being written as a multiline string.

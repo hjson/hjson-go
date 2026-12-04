@@ -637,11 +637,17 @@ func TestQuoteAmbiguousStrings(t *testing.T) {
 		"One":   "1",
 		"Null":  "null",
 		"False": "false",
+		// A number or keyword followed by other text is read back as a quoteless
+		// string, so no quotes are needed.
+		"Apple": "1 apple",
+		"That":  "true that",
 	}
 	facit := []byte(`{
+  Apple: 1 apple
   False: false
   Null: null
   One: 1
+  That: true that
 }`)
 	opt := DefaultOptions()
 	opt.QuoteAlways = false
@@ -1154,5 +1160,32 @@ func TestMarshalNilPointerField(t *testing.T) {
 	expected := "{\n  Name: test\n}"
 	if string(b) != expected {
 		t.Errorf("Expected:\n%s\n\nGot:\n%s\n", expected, string(b))
+	}
+}
+
+func TestQuoteAmbiguousStringsFalseKeepsTrailingText(t *testing.T) {
+	opt := DefaultOptions()
+	opt.QuoteAmbiguousStrings = false
+	for _, value := range []string{
+		"1,", "1}", "1]", "1 # c", "1 // c", "1 /* c */", "-2.5e3,x",
+		"true,", "false]", "null}", "true # c", "null // c", "false /* c",
+	} {
+		for _, input := range []interface{}{
+			[]interface{}{value, "x"},
+			map[string]interface{}{"a": map[string]interface{}{"b": value, "c": "x"}},
+		} {
+			buf, err := MarshalWithOptions(input, opt)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var output interface{}
+			if err := Unmarshal(buf, &output); err != nil {
+				t.Errorf("value %q: %v\n%s", value, err, buf)
+				continue
+			}
+			if !reflect.DeepEqual(input, output) {
+				t.Errorf("value %q: got %#v\n%s", value, output, buf)
+			}
+		}
 	}
 }

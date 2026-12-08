@@ -508,8 +508,9 @@ func (e *hjsonEncoder) str(
 			e.WriteString("0")
 		} else {
 			// find shortest representation ('G' does not work)
-			val := strconv.FormatFloat(number, 'f', -1, 64)
-			exp := strconv.FormatFloat(number, 'E', -1, 64)
+			bits := value.Type().Bits()
+			val := strconv.FormatFloat(number, 'f', -1, bits)
+			exp := strconv.FormatFloat(number, 'E', -1, bits)
 			if len(exp) < len(val) {
 				val = strings.ToLower(exp)
 			}

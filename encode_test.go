@@ -846,6 +846,17 @@ func TestMarshalMapIntKey(t *testing.T) {
 	}
 }
 
+func TestMarshalFloatPrecision(t *testing.T) {
+	type scale float32
+	decimal := float32(0.1)
+	small := scale(1.2e-10)
+	wide := float64(decimal)
+
+	marshalUnmarshalExpected(t, "0.1", &decimal, decimal, new(float32))
+	marshalUnmarshalExpected(t, "1.2e-10", &small, small, new(scale))
+	marshalUnmarshalExpected(t, "0.10000000149011612", &wide, wide, new(float64))
+}
+
 func TestMarshalJsonNumber(t *testing.T) {
 	var n json.Number
 	buf, err := Marshal(n)

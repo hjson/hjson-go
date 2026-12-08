@@ -507,12 +507,23 @@ func (e *hjsonEncoder) str(
 		} else if number == -0 {
 			e.WriteString("0")
 		} else {
-			// find shortest representation ('G' does not work)
+			// Use the shortest digits that read back as the same number of the
+			// same size (float32 or float64), and the same format as encoding/json
+			// and JavaScript: plain decimals unless the number is very small or
+			// very large, so that 100000 is not written as 1e+05.
 			bits := value.Type().Bits()
-			val := strconv.FormatFloat(number, 'f', -1, bits)
-			exp := strconv.FormatFloat(number, 'E', -1, bits)
-			if len(exp) < len(val) {
-				val = strings.ToLower(exp)
+			format := byte('f')
+			if abs := math.Abs(number); bits == 64 && (abs < 1e-6 || abs >= 1e21) ||
+				bits == 32 && (float32(abs) < 1e-6 || float32(abs) >= 1e21) {
+				format = 'e'
+			}
+			val := strconv.FormatFloat(number, format, -1, bits)
+			if format == 'e' {
+				// Write e-7 instead of e-07.
+				n := len(val)
+				if n >= 4 && val[n-4] == 'e' && val[n-3] == '-' && val[n-2] == '0' {
+					val = val[:n-2] + val[n-1:]
+				}
 			}
 			e.WriteString(val)
 		}

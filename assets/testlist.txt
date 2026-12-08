@@ -92,6 +92,7 @@ mlcomments1_test.hjson
 mlcomments2_test.hjson
 mlcomments3_test.hjson
 mltabs_test.json
+numbers_test.hjson
 oa_test.hjson
 pass1_test.json
 pass2_test.json

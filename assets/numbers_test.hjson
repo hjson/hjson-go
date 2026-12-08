@@ -1,0 +1,16 @@
+{
+  # Numbers are written with plain decimals from 1e-6 up to 1e21, and with an
+  # exponent outside that range, like encoding/json and JavaScript do.
+  a: 100000
+  b: -1e+5
+  c: 12000000
+  d: 123456789012
+  e: 100000000000000000000
+  f: 1e21
+  g: 1.5e300
+  h: 0.000001
+  i: 0.00000025
+  j: -2.5e-7
+  k: 1e-100
+  l: 0.1
+}

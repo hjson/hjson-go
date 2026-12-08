@@ -851,10 +851,14 @@ func TestMarshalFloatPrecision(t *testing.T) {
 	decimal := float32(0.1)
 	small := scale(1.2e-10)
 	wide := float64(decimal)
+	// As a float64 this is 9.99999997e-7, below the limit for plain decimals,
+	// but as a float32 it is not.
+	limit := float32(1e-6)
 
 	marshalUnmarshalExpected(t, "0.1", &decimal, decimal, new(float32))
 	marshalUnmarshalExpected(t, "1.2e-10", &small, small, new(scale))
 	marshalUnmarshalExpected(t, "0.10000000149011612", &wide, wide, new(float64))
+	marshalUnmarshalExpected(t, "0.000001", &limit, limit, new(float32))
 }
 
 func TestMarshalJsonNumber(t *testing.T) {

@@ -927,6 +927,28 @@ func TestStructComment(t *testing.T) {
 	}
 }
 
+func TestStructCommentEol(t *testing.T) {
+	type foo struct {
+		A int `json:"a" comment:"First line\nSecond line"`
+		B int `json:"b" comment:"Third line\r\nFourth line"`
+	}
+	opt := DefaultOptions()
+	opt.Eol = "\r\n"
+	h, err := MarshalWithOptions(foo{A: 1, B: 2}, opt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expected := "{\r\n  # First line\r\n  # Second line\r\n  a: 1\r\n\r\n" +
+		"  # Third line\r\n  # Fourth line\r\n  b: 2\r\n}"
+	if string(h) != expected {
+		t.Errorf("Expected:\n%q\nGot:\n%q\n\n", expected, string(h))
+	}
+	var v map[string]interface{}
+	if err := Unmarshal(h, &v); err != nil {
+		t.Error(err)
+	}
+}
+
 type pointerJSONMarshaler struct{ err error }
 
 func (v *pointerJSONMarshaler) MarshalJSON() ([]byte, error) {

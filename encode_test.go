@@ -1204,3 +1204,38 @@ func TestQuoteAmbiguousStringsFalseKeepsTrailingText(t *testing.T) {
 		}
 	}
 }
+
+func TestQuoteAmbiguousStringsFalseQuotesOutOfFloat64Range(t *testing.T) {
+	opt := DefaultOptions()
+	opt.QuoteAmbiguousStrings = false
+	for _, value := range []string{"1e400", "-1e400", "1e+400", "1E400", "1e309", "1.5e400"} {
+		for _, input := range []interface{}{
+			value,
+			[]interface{}{value, "x"},
+			map[string]interface{}{"a": value},
+		} {
+			buf, err := MarshalWithOptions(input, opt)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var output interface{}
+			if err := Unmarshal(buf, &output); err != nil {
+				t.Errorf("value %q: %v\n%s", value, err, buf)
+				continue
+			}
+			if !reflect.DeepEqual(input, output) {
+				t.Errorf("value %q: got %#v\n%s", value, output, buf)
+			}
+		}
+	}
+	// Numbers inside the float64 range are still written bare when the option is off.
+	for _, value := range []string{"1", "-2.5e3", "1e308"} {
+		buf, err := MarshalWithOptions(value, opt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(buf) != value {
+			t.Errorf("value %q: got %q, want it unquoted", value, buf)
+		}
+	}
+}

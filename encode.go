@@ -179,8 +179,15 @@ func isScalarLiteral(value string) bool {
 	case "true", "false", "null":
 		return true
 	}
-	_, err := tryParseNumber([]byte(value), false, true)
-	return err == nil
+	n, err := tryParseNumber([]byte(value), false, true)
+	if err != nil {
+		return false
+	}
+	// A number outside the float64 range has the shape of a number, but the
+	// decoder cannot read it back into a float64, so it is not a scalar
+	// literal that can be written without quotes.
+	f, err := strconv.ParseFloat(string(n.(json.Number)), 64)
+	return err == nil && !math.IsInf(f, 0)
 }
 
 // mlStringFits tells if value survives being written as a multiline string.

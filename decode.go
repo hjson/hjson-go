@@ -159,6 +159,10 @@ func (p *hjsonParser) next() bool {
 	return false
 }
 
+func (p *hjsonParser) eof() bool {
+	return p.at > len(p.data)
+}
+
 func (p *hjsonParser) prev() bool {
 	// get the previous character.
 	if p.at > 1 {
@@ -307,14 +311,14 @@ func (p *hjsonParser) readMLString() (value string, err error) {
 
 	skipIndent := func() {
 		skip := indent
-		for p.ch > 0 && p.ch <= ' ' && p.ch != '\n' && skip > 0 {
+		for !p.eof() && p.ch <= ' ' && p.ch != '\n' && skip > 0 {
 			skip--
 			p.next()
 		}
 	}
 
 	// skip white/to (newline)
-	for p.ch > 0 && p.ch <= ' ' && p.ch != '\n' {
+	for !p.eof() && p.ch <= ' ' && p.ch != '\n' {
 		p.next()
 	}
 	if p.ch == '\n' {
@@ -325,7 +329,7 @@ func (p *hjsonParser) readMLString() (value string, err error) {
 	// When parsing multiline string values, we must look for ' characters.
 	lastLf := false
 	for {
-		if p.ch == 0 {
+		if p.eof() {
 			return "", p.errAt("Bad multiline string")
 		} else if p.ch == '\'' {
 			triple++
@@ -382,7 +386,7 @@ func (p *hjsonParser) readKeyname() (string, error) {
 			}
 			return name.String(), nil
 		} else if p.ch <= ' ' {
-			if p.ch == 0 {
+			if p.eof() {
 				return "", p.errAt("Found EOF while looking for a key name (check your syntax)")
 			}
 			if space < 0 {
@@ -406,9 +410,9 @@ func (p *hjsonParser) commonWhite(onlyAfter bool) (commentInfo, bool, error) {
 	}
 	var hasLineFeed bool
 
-	for p.ch > 0 {
+	for !p.eof() {
 		// Skip whitespace.
-		for p.ch > 0 && p.ch <= ' ' {
+		for !p.eof() && p.ch <= ' ' {
 			if p.ch == '\n' {
 				hasLineFeed = true
 				if onlyAfter {
@@ -423,7 +427,7 @@ func (p *hjsonParser) commonWhite(onlyAfter bool) (commentInfo, bool, error) {
 		// Hjson allows comments
 		if p.ch == '#' || p.ch == '/' && p.peek(0) == '/' {
 			ci.hasComment = p.nodeDestination
-			for p.ch > 0 && p.ch != '\n' {
+			for !p.eof() && p.ch != '\n' {
 				p.next()
 			}
 		} else if p.ch == '/' && p.peek(0) == '*' {
@@ -431,10 +435,10 @@ func (p *hjsonParser) commonWhite(onlyAfter bool) (commentInfo, bool, error) {
 			commentStart := p.at
 			p.next()
 			p.next()
-			for p.ch > 0 && !(p.ch == '*' && p.peek(0) == '/') {
+			for !p.eof() && !(p.ch == '*' && p.peek(0) == '/') {
 				p.next()
 			}
-			if p.ch > 0 {
+			if !p.eof() {
 				p.next()
 				p.next()
 			} else {
@@ -497,8 +501,8 @@ func (p *hjsonParser) readTfnns(dest reflect.Value, t reflect.Type) (interface{}
 	// returns string, (json.Number or float64), true, false, or null.
 	// Or wraps the value in a Node.
 
-	// p.ch is 0 at the end of the input, there is no value here.
-	if p.ch == 0 {
+	// At the end of the input there is no value here.
+	if p.eof() {
 		return nil, p.errAt("End of input when expecting value")
 	}
 
@@ -519,7 +523,7 @@ func (p *hjsonParser) readTfnns(dest reflect.Value, t reflect.Type) (interface{}
 
 	for {
 		p.next()
-		isEol := p.ch == '\r' || p.ch == '\n' || p.ch == 0
+		isEol := p.ch == '\r' || p.ch == '\n' || p.eof()
 		if isEol ||
 			p.ch == ',' || p.ch == '}' || p.ch == ']' ||
 			p.ch == '#' ||
@@ -653,7 +657,7 @@ func (p *hjsonParser) readArray(dest reflect.Value, t reflect.Type) (value inter
 		}
 	}
 
-	for p.ch > 0 {
+	for !p.eof() {
 		var elemNode *Node
 		var val interface{}
 		if val, err = p.readValue(reflect.Value{}, elemType); err != nil {
@@ -771,7 +775,7 @@ func (p *hjsonParser) readObject(
 		}
 	}
 
-	for p.ch > 0 {
+	for !p.eof() {
 		var key string
 		if key, err = p.readKeyname(); err != nil {
 			return nil, err
@@ -1044,7 +1048,7 @@ func (p *hjsonParser) checkTrailing() (commentInfo, error) {
 	if err != nil {
 		return ci, err
 	}
-	if p.ch > 0 {
+	if !p.eof() {
 		return ci, p.errAt("Syntax error, found trailing characters")
 	}
 	return ci, nil

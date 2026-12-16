@@ -101,19 +101,20 @@ func tryParseNumber(text []byte, stopAtNext, useJSONNumber bool) (interface{}, e
 	end := p.at
 
 	// skip white/to (newline)
-	for p.ch > 0 && p.ch <= ' ' {
+	for p.at <= len(p.data) && p.ch <= ' ' {
 		p.next()
 	}
 
+	trailing := p.at <= len(p.data)
 	if stopAtNext {
 		// end scan if we find a punctuator character like ,}] or a comment
 		if p.ch == ',' || p.ch == '}' || p.ch == ']' ||
 			p.ch == '#' || p.ch == '/' && (p.peek(0) == '/' || p.peek(0) == '*') {
-			p.ch = 0
+			trailing = false
 		}
 	}
 
-	if p.ch > 0 || leadingZeros != 0 {
+	if trailing || leadingZeros != 0 {
 		return 0, errors.New("Invalid number")
 	}
 	if useJSONNumber {

@@ -2022,6 +2022,29 @@ func TestByteOrderMark(t *testing.T) {
 	}
 }
 
+func TestNulByte(t *testing.T) {
+	for _, input := range []string{"{\"a\":1}\x00junk", "[1]\x00 2", "{a:1}\x00}", "[1\x00x,2]"} {
+		var dest interface{}
+		if err := Unmarshal([]byte(input), &dest); err == nil {
+			t.Errorf("%q: expected an error, got %#v", input, dest)
+		}
+	}
+
+	for input, expected := range map[string]interface{}{
+		"\x00{a:1}":    map[string]interface{}{"a": 1.0},
+		"{a\x00:1}":    map[string]interface{}{"a": 1.0},
+		"[1\x00,2]":    []interface{}{1.0, 2.0},
+		"a:1\x00b:2":   map[string]interface{}{"a": "1\x00b:2"},
+		"a:true\x00x":  map[string]interface{}{"a": "true\x00x"},
+		"/* \x00 */ 5": 5.0,
+	} {
+		var dest interface{}
+		if err := Unmarshal([]byte(input), &dest); err != nil || !reflect.DeepEqual(dest, expected) {
+			t.Errorf("%q: expected %#v, got %#v (%v)", input, expected, dest, err)
+		}
+	}
+}
+
 func TestErrorPosition(t *testing.T) {
 	for input, expected := range map[string]string{
 		// The column of the first character on the first line is 1.

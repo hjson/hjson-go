@@ -1044,7 +1044,8 @@ func (p *hjsonParser) checkTrailing() (commentInfo, error) {
 	if err != nil {
 		return ci, err
 	}
-	if p.ch > 0 {
+	// A NUL byte also sets p.ch to 0, so check the position rather than the character.
+	if p.at < len(p.data) {
 		return ci, p.errAt("Syntax error, found trailing characters")
 	}
 	return ci, nil

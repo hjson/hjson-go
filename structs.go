@@ -297,9 +297,10 @@ func (e *hjsonEncoder) writeFields(
 			e.WriteString(e.Eol)
 		}
 		if len(fi.comment) > 0 {
-			for _, line := range strings.Split(fi.comment, e.Eol) {
+			// The comment text breaks lines with \n (or \r\n), whatever e.Eol is.
+			for _, line := range strings.Split(fi.comment, "\n") {
 				e.writeIndentNoEOL(e.indent)
-				e.WriteString(fmt.Sprintf("# %s\n", line))
+				e.WriteString(fmt.Sprintf("# %s%s", strings.TrimSuffix(line, "\r"), e.Eol))
 			}
 		}
 		if elemCm.Before == "" {

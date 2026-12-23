@@ -701,3 +701,116 @@ func TestNilNodeLen(t *testing.T) {
 		t.Errorf("Expected nil Node Len to be 0, got %d", n.Len())
 	}
 }
+
+// Comments belong to a single value. A value that is not a Node has none, also
+// when the field before it is a Node with comments.
+func TestNodeCommentsStayOnTheirField(t *testing.T) {
+	type nodeAndInt struct {
+		A Node
+		B int
+	}
+	type nodeAndSlice struct {
+		A *Node
+		B []int
+	}
+
+	for _, tc := range []struct {
+		name     string
+		in       interface{}
+		expected string
+	}{
+		{
+			name: "Before in a map",
+			in: map[string]interface{}{
+				"a": Node{Value: 1, Cm: Comments{Before: "  # one\n  "}},
+				"b": 2,
+			},
+			expected: "{\n  # one\n  a: 1\n  b: 2\n}",
+		},
+		{
+			name: "Key in a map",
+			in: map[string]interface{}{
+				"a": Node{Value: 1, Cm: Comments{Key: " /* one */ "}},
+				"b": 2,
+			},
+			expected: "{\n  a: /* one */ 1\n  b: 2\n}",
+		},
+		{
+			name: "After in a map",
+			in: map[string]interface{}{
+				"a": Node{Value: 1, Cm: Comments{After: " # one"}},
+				"b": "text",
+			},
+			expected: "{\n  a: 1 # one\n  b: text\n}",
+		},
+		{
+			name:     "Before in a struct",
+			in:       nodeAndInt{A: Node{Value: 1, Cm: Comments{Before: "  # one\n  "}}, B: 2},
+			expected: "{\n  # one\n  A: 1\n  B: 2\n}",
+		},
+		{
+			name:     "Key in a struct",
+			in:       nodeAndInt{A: Node{Value: 1, Cm: Comments{Key: " /* one */ "}}, B: 2},
+			expected: "{\n  A: /* one */ 1\n  B: 2\n}",
+		},
+		{
+			name:     "After in a struct",
+			in:       nodeAndInt{A: Node{Value: 1, Cm: Comments{After: " # one"}}, B: 2},
+			expected: "{\n  A: 1 # one\n  B: 2\n}",
+		},
+		{
+			name: "InsideFirst and InsideLast",
+			in: nodeAndSlice{
+				A: &Node{
+					Value: []interface{}{1},
+					Cm:    Comments{InsideFirst: " # first", InsideLast: "    # last\n  "},
+				},
+				B: []int{2},
+			},
+			expected: "{\n  A: [ # first\n    1\n    # last\n  ]\n  B: [\n    2\n  ]\n}",
+		},
+		{
+			name: "two nodes before a plain value",
+			in: map[string]interface{}{
+				"a": Node{Value: 1, Cm: Comments{Before: "  # one\n  "}},
+				"b": Node{Value: 2, Cm: Comments{After: " # two"}},
+				"c": 3,
+				"d": 4,
+			},
+			expected: "{\n  # one\n  a: 1\n  b: 2 # two\n  c: 3\n  d: 4\n}",
+		},
+		{
+			name: "nested objects",
+			in: map[string]interface{}{
+				"a": Node{
+					Value: map[string]interface{}{
+						"x": Node{Value: 1, Cm: Comments{After: " # inner"}},
+						"y": 2,
+					},
+					Cm: Comments{After: " # outer"},
+				},
+				"b": map[string]interface{}{"z": 3},
+			},
+			expected: "{\n  a: {\n    x: 1 # inner\n    y: 2\n  } # outer\n  b: {\n    z: 3\n  }\n}",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b, err := Marshal(tc.in)
+			if err != nil {
+				t.Fatal(err)
+			}
+			compareStrings(t, b, tc.expected)
+		})
+	}
+
+	// The same for a plain value that is added to a document that was read
+	// with its comments.
+	t.Run("value added to an OrderedMap", func(t *testing.T) {
+		var node Node
+		if err := Unmarshal([]byte("# one\na: 1 # after a"), &node); err != nil {
+			t.Fatal(err)
+		}
+		node.Value.(*OrderedMap).Set("b", 2)
+		verifyNodeContent(t, &node, "# one\na: 1 # after a\nb: 2")
+	})
+}

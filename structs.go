@@ -289,10 +289,8 @@ func (e *hjsonEncoder) writeFields(
 	}
 
 	// Join all of the member texts together, separated with newlines
-	var elemCm Comments
 	for i, fi := range fis {
-		var elem reflect.Value
-		elem, elemCm = e.unpackNode(fi.field, elemCm)
+		elem, elemCm := e.unpackNode(fi.field, Comments{})
 		if i > 0 || !isRootObject || e.EmitRootBraces {
 			e.WriteString(e.Eol)
 		}

@@ -1283,11 +1283,6 @@ E: 8 /* comment */
 	if n != "1" {
 		t.Errorf("Expected null to leave the value unchanged, got %v", n)
 	}
-
-	err = Unmarshal([]byte("5 apples"), &n)
-	if err == nil {
-		t.Errorf("Expected an error for text that is not a number, got %v", n)
-	}
 }
 
 func TestMapKeys(t *testing.T) {

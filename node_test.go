@@ -814,3 +814,48 @@ func TestNodeCommentsStayOnTheirField(t *testing.T) {
 		verifyNodeContent(t, &node, "# one\na: 1 # after a\nb: 2")
 	})
 }
+
+// A comment after a single root value is stored once, also when nothing
+// follows it.
+func TestNodeRootValueCommentAfter(t *testing.T) {
+	for _, tc := range []struct {
+		in    string
+		after string
+	}{
+		{"3 # c", " # c"},
+		{"3 # c\n", " # c"},
+		{"3 // c", " // c"},
+		{"3 /* c */", " /* c */"},
+		{"\"a\" # c", " # c"},
+		{"true # c", " # c"},
+		{"null # c", " # c"},
+		{"# b\n3 # c", " # c"},
+		{"3 # c\n# d", " # c\n# d"},
+		{"3 # c\n# d\n", " # c\n# d\n"},
+		{"3\n# d", "\n# d"},
+		{"3", ""},
+	} {
+		t.Run(tc.in, func(t *testing.T) {
+			var node Node
+			if err := Unmarshal([]byte(tc.in), &node); err != nil {
+				t.Fatal(err)
+			}
+			if node.Cm.After != tc.after {
+				t.Errorf("Expected Cm.After %q, got %q", tc.after, node.Cm.After)
+			}
+
+			// Writing the node and reading it again must not add anything.
+			b, err := Marshal(node)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var node2 Node
+			if err := Unmarshal(b, &node2); err != nil {
+				t.Fatal(err)
+			}
+			if node2.Cm.After != tc.after {
+				t.Errorf("Expected Cm.After %q after a round trip, got %q", tc.after, node2.Cm.After)
+			}
+		})
+	}
+}

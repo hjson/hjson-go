@@ -457,12 +457,25 @@ func (e *hjsonEncoder) str(
 		return e.str(value, noIndent, separator, isRootObject, isObjElement, cm)
 	}
 
+	// Like encoding/json, use pointer-receiver methods on addressable values
+	// (such as fields reached through a struct pointer and slice elements).
+	var addr reflect.Value
+	if kind != reflect.Ptr && value.CanAddr() {
+		addr = value.Addr()
+	}
+	if addr.IsValid() && addr.Type().Implements(marshalerJSON) {
+		return e.useMarshalerJSON(addr, noIndent, separator, isRootObject, isObjElement)
+	}
 	if value.Type().Implements(marshalerJSON) {
 		return e.useMarshalerJSON(value, noIndent, separator, isRootObject, isObjElement)
 	}
 
-	if value.Type().Implements(marshalerText) {
-		b, err := value.Interface().(encoding.TextMarshaler).MarshalText()
+	textValue := value
+	if addr.IsValid() && addr.Type().Implements(marshalerText) {
+		textValue = addr
+	}
+	if textValue.Type().Implements(marshalerText) {
+		b, err := textValue.Interface().(encoding.TextMarshaler).MarshalText()
 		if err != nil {
 			return err
 		}
@@ -807,7 +820,8 @@ func Marshal(v interface{}) ([]byte, error) {
 //
 // If an encountered value implements the encoding.TextMarshaler interface
 // but not the json.Marshaler interface, then the function MarshalText() is
-// called on it to get a text.
+// called on it to get a text. Pointer-receiver methods are also considered
+// when the value is addressable, as in encoding/json.
 //
 // Channel, complex, and function values cannot be encoded in Hjson, will
 // result in an error.

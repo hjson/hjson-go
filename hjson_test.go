@@ -1236,6 +1236,55 @@ func TestJSONNumber(t *testing.T) {
 	}
 }
 
+func TestJSONNumberDestination(t *testing.T) {
+	type tsNumbers struct {
+		A json.Number
+		B *json.Number
+		C []json.Number
+		D map[string]json.Number
+		E json.Number
+	}
+
+	three := json.Number("3")
+	expected := tsNumbers{
+		A: "1.50",
+		B: &three,
+		C: []json.Number{"4", "-5e3", "12345678901234567890"},
+		D: map[string]json.Number{"x": "6", "y": "7"},
+		E: "8",
+	}
+
+	for _, input := range []string{
+		`{"A": 1.50, "B": 3, "C": [4, -5e3, 12345678901234567890], "D": {"x": 6, "y": 7}, "E": 8}`,
+		`
+A: 1.50 # comment
+B: 3 // comment
+C: [4, -5e3, 12345678901234567890]
+D: {x: 6, y: 7}
+E: 8 /* comment */
+`,
+	} {
+		var actual tsNumbers
+		err := Unmarshal([]byte(input), &actual)
+		if err != nil {
+			t.Errorf("%s: %v", input, err)
+			continue
+		}
+		if !reflect.DeepEqual(actual, expected) {
+			t.Errorf("%s: Expected:\n%#v\nGot:\n%#v\n", input, expected, actual)
+		}
+	}
+
+	n := json.Number("1")
+	err := Unmarshal([]byte("null"), &n)
+	if err != nil {
+		t.Error(err)
+	}
+	if n != "1" {
+		t.Errorf("Expected null to leave the value unchanged, got %v", n)
+	}
+}
+
 func TestMapKeys(t *testing.T) {
 	sampleText := []byte(`
 4: four

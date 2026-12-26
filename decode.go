@@ -525,7 +525,8 @@ func (p *hjsonParser) readTfnns(dest reflect.Value, t reflect.Type) (interface{}
 			p.ch == '#' ||
 			p.ch == '/' && (p.peek(0) == '/' || p.peek(0) == '*') {
 
-			// Do not output anything else than a string if our destination is a string.
+			// Do not output anything else than a string if our destination is a string
+			// (json.Number has the kind String, but is a number).
 			// Pointer methods can be called if the destination is addressable,
 			// therefore we also check if dest.Addr() implements encoding.TextUnmarshaler.
 			// But "null" is a special case: unmarshal it as nil if the original
@@ -535,7 +536,7 @@ func (p *hjsonParser) readTfnns(dest reflect.Value, t reflect.Type) (interface{}
 
 				return p.maybeWrapNode(&node, nil)
 			}
-			if (newT == nil || newT.Kind() != reflect.String) &&
+			if (newT == nil || newT.Kind() != reflect.String || newT == JSONNumberType) &&
 				(t == nil || !(t.Implements(unmarshalerText) ||
 					dest.CanAddr() && dest.Addr().Type().Implements(unmarshalerText))) {
 
@@ -558,7 +559,8 @@ func (p *hjsonParser) readTfnns(dest reflect.Value, t reflect.Type) (interface{}
 						if n, err := tryParseNumber(
 							value.Bytes(),
 							false,
-							p.willMarshalToJSON || p.DecoderOptions.UseJSONNumber,
+							p.willMarshalToJSON || p.DecoderOptions.UseJSONNumber ||
+								newT == JSONNumberType,
 						); err == nil {
 							return p.maybeWrapNode(&node, n)
 						}

@@ -1019,13 +1019,13 @@ func (p *hjsonParser) rootValue(dest reflect.Value) (ret interface{}, err error)
 		if p.nodeDestination {
 			if node, ok := ret.(*Node); ok {
 				// ciBefore has been read again and set on the node inside the
-				// function p.readValue().
-				existingAfter := node.Cm.After
-				p.setComment1(&node.Cm.After, ciAfter)
-				if node.Cm.After != "" {
-					existingAfter += "\n"
+				// function p.readValue(), and so has any comment on the same
+				// line as the value. Only add what comes after that line.
+				var trailing string
+				p.setComment1(&trailing, ciAfter)
+				if trailing != "" {
+					node.Cm.After += "\n" + trailing
 				}
-				node.Cm.After = existingAfter + node.Cm.After
 			}
 		}
 

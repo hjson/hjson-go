@@ -2,6 +2,7 @@ package hjson
 
 import (
 	"encoding/json"
+	"reflect"
 	"testing"
 )
 
@@ -855,6 +856,76 @@ func TestNodeRootValueCommentAfter(t *testing.T) {
 			}
 			if node2.Cm.After != tc.after {
 				t.Errorf("Expected Cm.After %q after a round trip, got %q", tc.after, node2.Cm.After)
+			}
+		})
+	}
+}
+
+func TestNodeCommentsWithoutRootBraces(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		txt      string
+		expected string
+	}{
+		{
+			name:     "# after the opening brace",
+			txt:      "{ # first\na: 1\nb: 2\n}",
+			expected: " # first\na: 1\nb: 2",
+		},
+		{
+			name:     "// after the opening brace",
+			txt:      "{ // first\na: 1\nb: 2\n}",
+			expected: " // first\na: 1\nb: 2",
+		},
+		{
+			name:     "block comment after the opening brace",
+			txt:      "{ /* first */\na: 1\nb: 2\n}",
+			expected: " /* first */\na: 1\nb: 2",
+		},
+		{
+			name:     "# after the closing brace",
+			txt:      "{\na: 1\nb: two\n} # after",
+			expected: "a: 1\nb: two\n # after",
+		},
+		{
+			name:     "block comment after the closing brace",
+			txt:      "{\na: 1\nb: two\n} /* after */",
+			expected: "a: 1\nb: two\n /* after */",
+		},
+		{
+			name:     "comment on the line after the closing brace",
+			txt:      "{\na: 1\nb: two\n}\n# after",
+			expected: "a: 1\nb: two\n# after",
+		},
+		{
+			name:     "comments everywhere",
+			txt:      "# before\n{ # first\n# a\na: 1 # one\nb: two\n# last\n} # after\n# end",
+			expected: "# before\n # first\n# a\na: 1 # one\nb: two\n# last\n # after\n# end",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var node Node
+			if err := Unmarshal([]byte(tc.txt), &node); err != nil {
+				t.Fatal(err)
+			}
+			verifyNodeContent(t, &node, tc.expected)
+
+			// The output must hold the same data as the input.
+			var before, after interface{}
+			if err := Unmarshal([]byte(tc.txt), &before); err != nil {
+				t.Fatal(err)
+			}
+			opt := DefaultOptions()
+			opt.EmitRootBraces = false
+			b, err := MarshalWithOptions(node, opt)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := Unmarshal(b, &after); err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(before, after) {
+				t.Errorf("Expected %v, got %v", before, after)
 			}
 		})
 	}

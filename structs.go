@@ -286,6 +286,10 @@ func (e *hjsonEncoder) writeFields(
 		e.indent++
 	} else {
 		e.WriteString(cm.InsideFirst)
+		if strings.TrimSpace(cm.InsideFirst) != "" {
+			// End the comment here, or the first key would become part of it.
+			e.WriteString(e.Eol)
+		}
 	}
 
 	// Join all of the member texts together, separated with newlines
@@ -337,6 +341,10 @@ func (e *hjsonEncoder) writeFields(
 			}
 		}
 		e.WriteString("}")
+	} else if cm.InsideLast == "" && e.quoteForComment(cm.After) {
+		// The comment after the root object would otherwise end up on the same
+		// line as the last value, and be read back as part of a quoteless string.
+		e.WriteString(e.Eol)
 	}
 
 	e.indent = indent1

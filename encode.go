@@ -486,7 +486,7 @@ func (e *hjsonEncoder) str(
 			e.WriteString(separator + n)
 		} else {
 			e.quote(value.String(), separator, isRootObject, cm.Key,
-				e.quoteForComment(cm.After))
+				value.Type() == quotedStringType || e.quoteForComment(cm.After))
 		}
 
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
@@ -634,6 +634,10 @@ func (e *hjsonEncoder) str(
 				continue
 			}
 
+			if sfi.quoted {
+				fv = quotedValue(fv)
+			}
+
 			fi := fieldInfo{
 				field: fv,
 				name:  sfi.name,
@@ -651,6 +655,46 @@ func (e *hjsonEncoder) str(
 
 	return nil
 }
+
+// quotedValue returns the value to write for a field having the "string" tag
+// option. Like encoding/json, it writes booleans, numbers and strings as a
+// string holding their JSON form, and leaves other values as they are.
+func quotedValue(v reflect.Value) reflect.Value {
+	elem := v
+	if elem.Kind() == reflect.Ptr {
+		if elem.IsNil() {
+			return v
+		}
+		elem = elem.Elem()
+	}
+
+	switch elem.Kind() {
+	case reflect.Bool, reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr,
+		reflect.Float32, reflect.Float64, reflect.String:
+	default:
+		return v
+	}
+
+	// Types with their own marshaling ignore the option.
+	t := reflect.PtrTo(elem.Type())
+	if t.Implements(marshalerJSON) || t.Implements(marshalerText) {
+		return v
+	}
+
+	b, err := json.Marshal(elem.Interface())
+	if err != nil {
+		// NaN and infinity are written as null.
+		return v
+	}
+	return reflect.ValueOf(quotedString(b))
+}
+
+// quotedString is always written with quotes, also if QuoteAmbiguousStrings is
+// false, since Unmarshal needs them for a field having the "string" tag option.
+type quotedString string
+
+var quotedStringType = reflect.TypeOf(quotedString(""))
 
 func isEmptyValue(v reflect.Value) bool {
 	switch v.Kind() {
@@ -736,6 +780,9 @@ func Marshal(v interface{}) ([]byte, error) {
 // from the encoding if the field has an empty value, defined as
 // false, 0, a nil pointer, a nil interface value, and any empty array,
 // slice, map, or string.
+//
+// The "string" option specifies that a boolean, number or string field is
+// written as a string holding its JSON form, as encoding/json does.
 //
 // As a special case, if the field tag is "-", the field is always omitted.
 // Note that a field with name "-" can still be generated using the tag "-,".

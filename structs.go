@@ -18,6 +18,7 @@ type structFieldInfo struct {
 	tagged    bool
 	comment   string
 	omitEmpty bool
+	quoted    bool // the "string" tag option
 	indexPath []int
 }
 
@@ -145,6 +146,8 @@ func getStructFieldInfo(rootType reflect.Type) []structFieldInfo {
 					for _, opt := range splits[1:] {
 						if opt == "omitempty" {
 							sfi.omitEmpty = true
+						} else if opt == "string" {
+							sfi.quoted = true
 						}
 					}
 				}

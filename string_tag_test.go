@@ -40,7 +40,18 @@ func TestMarshalStringTagOption(t *testing.T) {
 		List:              []int{1},
 	}
 
-	out, err := Marshal(in)
+	// The quotes are needed also when other ambiguous strings are not quoted.
+	unambiguous := DefaultOptions()
+	unambiguous.QuoteAmbiguousStrings = false
+
+	for _, options := range []EncoderOptions{DefaultOptions(), unambiguous} {
+		testStringTagRoundTrip(t, in, options)
+	}
+}
+
+func testStringTagRoundTrip(t *testing.T, in stringTagStruct, options EncoderOptions) {
+	t.Helper()
+	out, err := MarshalWithOptions(in, options)
 	if err != nil {
 		t.Fatal(err)
 	}

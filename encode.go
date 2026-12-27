@@ -486,7 +486,7 @@ func (e *hjsonEncoder) str(
 			e.WriteString(separator + n)
 		} else {
 			e.quote(value.String(), separator, isRootObject, cm.Key,
-				e.quoteForComment(cm.After))
+				value.Type() == quotedStringType || e.quoteForComment(cm.After))
 		}
 
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
@@ -687,8 +687,14 @@ func quotedValue(v reflect.Value) reflect.Value {
 		// NaN and infinity are written as null.
 		return v
 	}
-	return reflect.ValueOf(string(b))
+	return reflect.ValueOf(quotedString(b))
 }
+
+// quotedString is always written with quotes, also if QuoteAmbiguousStrings is
+// false, since Unmarshal needs them for a field having the "string" tag option.
+type quotedString string
+
+var quotedStringType = reflect.TypeOf(quotedString(""))
 
 func isEmptyValue(v reflect.Value) bool {
 	switch v.Kind() {

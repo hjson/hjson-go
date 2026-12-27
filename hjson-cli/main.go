@@ -1,12 +1,12 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"flag"
 	"fmt"
 	"io/ioutil"
 	"os"
+	"regexp"
 	"runtime/debug"
 
 	"github.com/hjson/hjson-go/v4"
@@ -16,13 +16,26 @@ import (
 // go build -ldflags "-X main.Version=v3.0"
 var Version string
 
+// escapes that encoding/json writes, and how they are written instead
+var jsonReplacements = map[string]string{
+	`\u003c`: "<",
+	`\u003e`: ">",
+	`\u0026`: "&",
+	`\u0008`: `\b`,
+	`\u000c`: `\f`,
+}
+
+// Matching whole escape sequences keeps the "u003c" of an escaped backslash
+// followed by "u003c" from being seen as an escape.
+var jsonEscape = regexp.MustCompile(`\\(u[0-9a-fA-F]{4}|.)`)
+
 func fixJSON(data []byte) []byte {
-	data = bytes.Replace(data, []byte("\\u003c"), []byte("<"), -1)
-	data = bytes.Replace(data, []byte("\\u003e"), []byte(">"), -1)
-	data = bytes.Replace(data, []byte("\\u0026"), []byte("&"), -1)
-	data = bytes.Replace(data, []byte("\\u0008"), []byte("\\b"), -1)
-	data = bytes.Replace(data, []byte("\\u000c"), []byte("\\f"), -1)
-	return data
+	return jsonEscape.ReplaceAllFunc(data, func(escape []byte) []byte {
+		if replacement, ok := jsonReplacements[string(escape)]; ok {
+			return []byte(replacement)
+		}
+		return escape
+	})
 }
 
 func main() {

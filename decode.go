@@ -536,36 +536,43 @@ func (p *hjsonParser) readTfnns(dest reflect.Value, t reflect.Type) (interface{}
 
 				return p.maybeWrapNode(&node, nil)
 			}
-			if (newT == nil || newT.Kind() != reflect.String || newT == JSONNumberType) &&
-				(t == nil || !(t.Implements(unmarshalerText) ||
-					dest.CanAddr() && dest.Addr().Type().Implements(unmarshalerText))) {
-
-				switch chf {
-				case 'f':
-					if strings.TrimSpace(value.String()) == "false" {
-						return p.maybeWrapNode(&node, false)
-					}
-				case 'n':
-					if strings.TrimSpace(value.String()) == "null" {
-						return p.maybeWrapNode(&node, nil)
-					}
-				case 't':
-					if strings.TrimSpace(value.String()) == "true" {
-						return p.maybeWrapNode(&node, true)
-					}
-				default:
-					if chf == '-' || chf >= '0' && chf <= '9' {
-						// Always use json.Number if we will marshal to JSON.
-						if n, err := tryParseNumber(
-							value.Bytes(),
-							false,
-							p.willMarshalToJSON || p.DecoderOptions.UseJSONNumber ||
-								newT == JSONNumberType,
-						); err == nil {
-							return p.maybeWrapNode(&node, n)
-						}
+			// A number, boolean or null ends here whatever the destination is.
+			// Only the type of the returned value depends on the destination.
+			var typed interface{}
+			isTyped := false
+			switch chf {
+			case 'f':
+				if strings.TrimSpace(value.String()) == "false" {
+					typed, isTyped = false, true
+				}
+			case 'n':
+				if strings.TrimSpace(value.String()) == "null" {
+					typed, isTyped = nil, true
+				}
+			case 't':
+				if strings.TrimSpace(value.String()) == "true" {
+					typed, isTyped = true, true
+				}
+			default:
+				if chf == '-' || chf >= '0' && chf <= '9' {
+					// Always use json.Number if we will marshal to JSON.
+					if n, err := tryParseNumber(
+						value.Bytes(),
+						false,
+						p.willMarshalToJSON || p.DecoderOptions.UseJSONNumber ||
+							newT == JSONNumberType,
+					); err == nil {
+						typed, isTyped = n, true
 					}
 				}
+			}
+			if isTyped {
+				if (newT != nil && newT.Kind() == reflect.String && newT != JSONNumberType) ||
+					(t != nil && (t.Implements(unmarshalerText) ||
+						dest.CanAddr() && dest.Addr().Type().Implements(unmarshalerText))) {
+					return p.maybeWrapNode(&node, strings.TrimSpace(value.String()))
+				}
+				return p.maybeWrapNode(&node, typed)
 			}
 
 			if isEol {

@@ -77,6 +77,7 @@ type hjsonParser struct {
 	ch                byte // The current character
 	structTypeCache   map[reflect.Type]structFieldMap
 	willMarshalToJSON bool
+	validJSON         bool
 	nodeDestination   bool
 	nestingDepth      int
 	// The error for the first unterminated block comment found, if any.
@@ -536,8 +537,6 @@ func (p *hjsonParser) readTfnns(dest reflect.Value, t reflect.Type) (interface{}
 
 				return p.maybeWrapNode(&node, nil)
 			}
-			// A number, boolean or null ends here whatever the destination is.
-			// Only the type of the returned value depends on the destination.
 			var typed interface{}
 			isTyped := false
 			switch chf {
@@ -567,12 +566,17 @@ func (p *hjsonParser) readTfnns(dest reflect.Value, t reflect.Type) (interface{}
 				}
 			}
 			if isTyped {
-				if (newT != nil && newT.Kind() == reflect.String && newT != JSONNumberType) ||
+				stringDestination := (newT != nil && newT.Kind() == reflect.String && newT != JSONNumberType) ||
 					(t != nil && (t.Implements(unmarshalerText) ||
-						dest.CanAddr() && dest.Addr().Type().Implements(unmarshalerText))) {
+						dest.CanAddr() && dest.Addr().Type().Implements(unmarshalerText)))
+				if !stringDestination {
+					return p.maybeWrapNode(&node, typed)
+				}
+				// In JSON, a delimiter ends the token even for a string destination.
+				// In Hjson, the delimiter can be part of a quoteless string.
+				if p.validJSON {
 					return p.maybeWrapNode(&node, strings.TrimSpace(value.String()))
 				}
-				return p.maybeWrapNode(&node, typed)
 			}
 
 			if isEol {
@@ -1089,6 +1093,7 @@ func orderedUnmarshal(
 		ch:                ' ',
 		structTypeCache:   map[reflect.Type]structFieldMap{},
 		willMarshalToJSON: willMarshalToJSON,
+		validJSON:         json.Valid(data),
 		nodeDestination:   nodeDestination,
 		nestingDepth:      0,
 	}

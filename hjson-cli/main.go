@@ -78,15 +78,16 @@ func main() {
 	}
 
 	var value interface{}
+	decOpt := hjson.DefaultDecoderOptions()
+	decOpt.UseJSONNumber = true
 
 	if *preserveKeyOrder || *preserveComments {
 		var node *hjson.Node
-		opt := hjson.DefaultDecoderOptions()
-		opt.WhitespaceAsComments = false
-		err = hjson.UnmarshalWithOptions(data, &node, opt)
+		decOpt.WhitespaceAsComments = false
+		err = hjson.UnmarshalWithOptions(data, &node, decOpt)
 		value = node
 	} else {
-		err = hjson.Unmarshal(data, &value)
+		err = hjson.UnmarshalWithOptions(data, &value, decOpt)
 	}
 	if err != nil {
 		panic(err)

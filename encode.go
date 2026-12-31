@@ -301,6 +301,7 @@ func (e *hjsonEncoder) useMarshalerJSON(
 	separator string,
 	isRootObject,
 	isObjElement bool,
+	cm Comments,
 ) error {
 	b, err := value.Interface().(json.Marshaler).MarshalJSON()
 	if err != nil {
@@ -317,7 +318,7 @@ func (e *hjsonEncoder) useMarshalerJSON(
 
 	// Output Hjson with our current options, instead of JSON.
 	return e.str(reflect.ValueOf(jsonRoot), noIndent, separator, isRootObject,
-		isObjElement, Comments{})
+		isObjElement, cm)
 }
 
 var marshalerJSON = reflect.TypeOf((*json.Marshaler)(nil)).Elem()
@@ -458,7 +459,7 @@ func (e *hjsonEncoder) str(
 	}
 
 	if value.Type().Implements(marshalerJSON) {
-		return e.useMarshalerJSON(value, noIndent, separator, isRootObject, isObjElement)
+		return e.useMarshalerJSON(value, noIndent, separator, isRootObject, isObjElement, cm)
 	}
 
 	if value.Type().Implements(marshalerText) {

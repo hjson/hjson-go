@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"reflect"
 	"testing"
+	"time"
 )
 
 func compareStrings(t *testing.T, bOut []byte, txtExpected string) {
@@ -814,6 +815,32 @@ func TestNodeCommentsStayOnTheirField(t *testing.T) {
 		node.Value.(*OrderedMap).Set("b", 2)
 		verifyNodeContent(t, &node, "# one\na: 1 # after a\nb: 2")
 	})
+}
+
+func TestNodeCommentsWithJSONMarshaler(t *testing.T) {
+	var node Node
+	if err := Unmarshal([]byte(`start: "old" # UTC
+options: { # first
+  mode: old
+  # last
+}`), &node); err != nil {
+		t.Fatal(err)
+	}
+
+	start := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	if _, _, err := node.SetKey("start", start); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := node.SetKey("options", json.RawMessage(`{"mode":"new"}`)); err != nil {
+		t.Fatal(err)
+	}
+
+	// Without quotes the comment becomes part of the timestamp on the next read.
+	verifyNodeContent(t, &node, `start: "2026-01-02T03:04:05Z" # UTC
+options: { # first
+  mode: new
+  # last
+}`)
 }
 
 // A comment after a single root value is stored once, also when nothing

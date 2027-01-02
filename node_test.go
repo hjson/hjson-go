@@ -930,3 +930,23 @@ func TestNodeCommentsWithoutRootBraces(t *testing.T) {
 		})
 	}
 }
+
+func TestNodeMultilineIndentNonASCII(t *testing.T) {
+	txt := `{
+  скрипт: /* ö */ '''
+                  if x:
+                    run()
+                  '''
+}`
+	var node Node
+	if err := Unmarshal([]byte(txt), &node); err != nil {
+		t.Fatal(err)
+	}
+	b, err := Marshal(node)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(b) != txt {
+		t.Errorf("Expected:\n%s\nGot:\n%s\n", txt, string(b))
+	}
+}

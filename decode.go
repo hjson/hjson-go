@@ -10,6 +10,7 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf16"
+	"unicode/utf8"
 )
 
 const maxPointerDepth = 512
@@ -295,14 +296,16 @@ func (p *hjsonParser) readMLString() (value string, err error) {
 	res := new(bytes.Buffer)
 	triple := 0
 
-	// we are at ''' +1 - get indent
+	// we are at ''' +1 - get indent (in characters, not bytes)
 	indent := 0
-	for {
-		c := p.peek(-indent - 5)
+	for offs := -5; ; offs-- {
+		c := p.peek(offs)
 		if c == 0 || c == '\n' {
 			break
 		}
-		indent++
+		if utf8.RuneStart(c) {
+			indent++
+		}
 	}
 
 	skipIndent := func() {

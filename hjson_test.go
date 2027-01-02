@@ -2091,3 +2091,31 @@ func TestErrorPosition(t *testing.T) {
 		}
 	}
 }
+
+func TestMultilineIndentNonASCII(t *testing.T) {
+	// The indent is counted in characters, so a line that is indented two
+	// characters more than the opening quotes keeps two spaces.
+	for _, prefix := range []string{
+		"script: ",
+		"скрипт: ",
+		"名前: ",
+		"😀: ",
+		"k: /* ö */ ",
+	} {
+		indent := strings.Repeat(" ", len([]rune(prefix)))
+		txt := prefix + "'''\n" +
+			indent + "if x:\n" +
+			indent + "  run()\n" +
+			indent + "'''"
+		var dst map[string]string
+		if err := Unmarshal([]byte(txt), &dst); err != nil {
+			t.Error(err)
+			continue
+		}
+		for _, v := range dst {
+			if expected := "if x:\n  run()"; v != expected {
+				t.Errorf("Expected:\n%q\nGot:\n%q\nInput:\n%s\n", expected, v, txt)
+			}
+		}
+	}
+}

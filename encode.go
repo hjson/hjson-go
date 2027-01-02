@@ -214,16 +214,18 @@ func (e *hjsonEncoder) mlString(value string, separator string, keyComment strin
 			indent = e.BaseIndentation + strings.Repeat(e.IndentBy, e.indent+1)
 			e.WriteString(e.Eol + indent)
 		}
-		// The parser strips as many whitespace bytes from the start of each line
-		// as there are bytes before the opening quotes on their line, so that is
-		// how far each line must be indented. If the line also holds a key and
-		// the end of the key comment, they are replaced by spaces (one per
-		// byte). Tabs are kept, so that indentation by tabs is still tabs.
+		// The parser strips as many whitespace characters from the start of each
+		// line as there are characters before the opening quotes on their line, so
+		// that is how far each line must be indented. If the line also holds a key
+		// and the end of the key comment, they are replaced by spaces (one per
+		// character). Tabs are kept, so that indentation by tabs is still tabs.
 		if strings.Trim(indent, " \t") != "" {
-			b := []byte(indent)
-			for i := range b {
-				if b[i] != '\t' {
-					b[i] = ' '
+			var b []byte
+			for _, c := range []byte(indent) {
+				if c == '\t' {
+					b = append(b, '\t')
+				} else if utf8.RuneStart(c) {
+					b = append(b, ' ')
 				}
 			}
 			indent = string(b)
